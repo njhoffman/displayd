@@ -1,9 +1,13 @@
 default:
     @just --list
 
+# ~/.shell's test-progress shows the run live and keeps it (~/.local/state/test-progress);
+# without it, the plain runner
+tp := if path_exists(env_var("HOME") / ".shell/scripts/test-progress") == "true" { env_var("HOME") / ".shell/scripts/test-progress run --" } else { "" }
+
 # run the test suite (bats; the Python cases run inside it)
 test *ARGS:
-    bats {{ ARGS }} tests
+    {{ tp }} bats {{ ARGS }} tests
 
 # lint the greeter script and the Python modules
 lint:
