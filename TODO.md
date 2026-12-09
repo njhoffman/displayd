@@ -8,12 +8,6 @@ Reviewed: 2026-11-10
 
 ## 1. Features
 
-- [ ] **Keyboard-docked input for the Zenbook Duo.** (p2) [feature] (added 2026-11-01) Turn the
-  lower screen (eDP-2) off when the detachable keyboard sits on it: watch udev
-  usb add/remove of the keyboard and drop eDP-2 the way a closed lid drops the
-  panel. Today placements treat only the first internal panel as "the laptop";
-  `general.internal` should name both panels, and profiles cover laptop only,
-  both screens, and both plus an external monitor.
 - [x] **Re-centre outputs past the resized one.** (p3) [feature] (done 2026-11-10 15:22)
   `layout.resize` keeps a neighbour's alignment only for outputs touching the
   resized one; a third monitor beyond a re-aligned neighbour does not follow
