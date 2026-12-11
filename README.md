@@ -48,7 +48,8 @@ displayd stop | start            # stop the daemon (until start or the next logi
 ```
 
 Requires Python 3.11+ (standard library only), xrandr, udevadm and rofi;
-acpid for lid events; `notify-send` (or `notify-send.py`) for notifications.
+acpid for lid events; `notifyd-send`, `notify-send.py` or
+`notify-send` for notifications (the first one found).
 
 ## Install
 

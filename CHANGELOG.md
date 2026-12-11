@@ -5,6 +5,14 @@ versions follow [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-10
+
+### Fixed
+
+- Other programs' notifications (e.g. the volume popup) no longer show up as displayd's: notifications go
+  through `notifyd-send` when it is installed, not `notify-send.py`, whose `--replaces-process` leaves a
+  process running that sends everyone's under its own app name.
+
 ## [0.7.1] - 2026-11-27
 
 ### Changed

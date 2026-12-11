@@ -377,12 +377,13 @@ class System:
 
     # -- notifications --------------------------------------------------
     def notify_cmd(self, summary, body, urgency='normal', timeout_ms=8000, action=None, replace=True):
-        """The notify-send(.py) command, or None without one. ACTION: (key, label) for a button.
+        """The notifyd-send or notify-send(.py) command, or None without one. ACTION: (key, label) for a button.
 
-        notify-send.py's --action takes any number of values, so it goes after SUMMARY and BODY; before them it
-        swallows both and the command fails at once.
+        notifyd-send first: notify-send.py's --replaces-process leaves a process running that sends every
+        other program's notifications as displayd's. notify-send.py's --action takes any number of values, so
+        it goes after SUMMARY and BODY; before them it swallows both and the command fails at once.
         """
-        helper = shutil.which('notify-send.py')
+        helper = shutil.which('notifyd-send') or shutil.which('notify-send.py')
         if helper:
             cmd = [helper, '-a', 'displayd', '-u', urgency, '-t', str(timeout_ms), '-i', 'video-display']
             if replace:

@@ -696,7 +696,7 @@ class Rescue(Case):
         self.assertEqual(sysm.state['hold'], '')
 
     def test_real_ask_keep_and_notify_command(self):
-        """The command notify-send.py gets, and how its outcome is read (the tests above stub ask_keep)."""
+        """The command the notification sender gets, and how its outcome is read (the tests above stub ask_keep)."""
         sysm = self.docked()
         which, run = core.shutil.which, core.subprocess.run
         calls, outcome = [], {}
@@ -719,6 +719,14 @@ class Rescue(Case):
             self.assertIsNone(core.System.ask_keep(sysm, 'Keep?', 'body', 15))
             cmd = sysm.notify_cmd('Display changed', 'b', action=('change', 'Change layout'))
             self.assertEqual(cmd[-4:], ['Display changed', 'b', '--action', 'change:Change layout'])
+            self.assertEqual(cmd[0], '/bin/notify-send.py')
+            # notifyd-send is preferred, with the same arguments
+            core.shutil.which = lambda name: f'/bin/{name}'
+            self.assertEqual(sysm.notify_cmd('Display changed', 'b', action=('change', 'Change layout')),
+                             ['/bin/notifyd-send', *cmd[1:]])
+            # plain notify-send when neither is there
+            core.shutil.which = lambda name: '/bin/notify-send' if name == 'notify-send' else None
+            self.assertEqual(sysm.notify_cmd('s', 'b', action=('k', 'L'))[-4:], ['-A', 'k=L', 's', 'b'])
         finally:
             core.shutil.which, core.subprocess.run = which, run
 
