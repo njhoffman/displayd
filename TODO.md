@@ -13,6 +13,10 @@ Reviewed: 2026-11-10
   resized one; a third monitor beyond a re-aligned neighbour does not follow
   it. Rare with two screens; matters for the Duo plus an external.
 
+- [x] **Login screen on a chosen monitor.** (p2) [feature] (added 2026-12-30) (done 2026-12-30 14:44)
+  `displayd-greeter` acted only on a closed lid, so on minerva a DP-0 that
+  answered after X started stayed dark and the login was on the TV. Now
+  `primary = OUTPUT` in `/etc/displayd/greeter.conf` decides (0.8.0).
 - [ ] **Confirm layouts chosen in the menu too.** (p3) [feature] (added 2026-11-02) The
   keep-or-revert question covers only the daemon's automatic switches;
   `menu` and `adjust` apply what was picked without asking. A mode the

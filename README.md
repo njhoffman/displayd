@@ -112,6 +112,18 @@ layout instead of blocking login. `just install-greeter` installs it as
 DisplayCommand=/usr/local/libexec/displayd-greeter
 ```
 
+To choose the login screen's monitor on a desktop, name its output (as `xrandr`
+does) in `/etc/displayd/greeter.conf`:
+
+```ini
+primary = DP-0
+```
+
+That output is turned on as primary at `0x0`, the others to its right. X can
+start before a monitor answers, so the script waits up to 3 seconds for it; if
+it is not connected the layout is left alone. A closed laptop lid takes
+precedence.
+
 Its log is `/var/log/displayd-greeter.log`.
 
 ## Tests

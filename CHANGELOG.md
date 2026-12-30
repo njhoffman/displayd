@@ -5,6 +5,14 @@ versions follow [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-30
+
+### Added
+
+- The login screen's primary monitor can be chosen: `primary = DP-0` in `/etc/displayd/greeter.conf` makes
+  `displayd-greeter` turn that output on as primary, with the others to its right. It waits up to 3 seconds for a
+  monitor X had not detected yet, and leaves the layout alone when it is not connected.
+
 ## [0.7.2] - 2026-12-10
 
 ### Fixed

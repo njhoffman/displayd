@@ -11,7 +11,11 @@ setup() {
   cat >"$T/bin/xrandr" <<EOF
 #!/bin/bash
 case \$1 in
-  --query) cat "$T/query" ;;
+  --query)
+    cat "$T/query"
+    # a monitor that answers only after the first query
+    if [ -f "$T/query.late" ]; then mv "$T/query.late" "$T/query"; fi
+    ;;
   --listactivemonitors) cat "$T/active" 2>/dev/null ;;
   *) echo "\$*" >>"$T/calls" ;;
 esac
@@ -23,6 +27,7 @@ EOF
   printf '#!/bin/sh\necho stock >>"%s/calls"\n' "$T" >"$T/stock"
   chmod +x "$T/stock"
   export DISPLAYD_LID_STATE="$T/lid" DISPLAYD_GREETER_STOCK="$T/stock" DISPLAYD_GREETER_LOG="$T/log"
+  export DISPLAYD_GREETER_CONF="$T/greeter.conf" DISPLAYD_GREETER_WAIT=1
 }
 
 teardown() { rm -rf "$T"; }
@@ -71,4 +76,64 @@ greeter() { PATH="$T/bin:$PATH" bash "$GREETER"; }
   run greeter
   [ "$status" -eq 0 ]
   grep -q 'exited 4' "$T/log"
+}
+
+# A desktop with two monitors, X having enabled only HDMI-0; greeter.conf wants DP-0.
+desktop() {
+  rm "$T/lid"
+  printf 'primary = DP-0\n' >"$T/greeter.conf"
+  printf 'HDMI-0 connected primary 3840x2160+0+0 (normal)\nDP-0 connected (normal)\nDP-1 disconnected (normal)\n' >"$T/query"
+  printf 'Monitors: 2\n 0: +*DP-0 2560/698x1440/393+0+0  DP-0\n 1: +HDMI-0 3840/1420x2160/800+2560+0  HDMI-0\n' >"$T/active"
+}
+DP0_FIRST='--output DP-0 --auto --pos 0x0 --primary --output HDMI-0 --auto --right-of DP-0'
+
+@test "greeter: greeter.conf's primary is turned on, primary, the other to its right" {
+  desktop
+  run greeter
+  [ "$status" -eq 0 ]
+  [ "$(cat "$T/calls")" = "stock"$'\n'"$DP0_FIRST" ]
+}
+
+@test "greeter: waits for a preferred monitor X has not detected yet" {
+  desktop
+  mv "$T/query" "$T/query.late"
+  printf 'HDMI-0 connected primary 3840x2160+0+0 (normal)\nDP-0 disconnected (normal)\n' >"$T/query"
+  run greeter
+  [ "$status" -eq 0 ]
+  [ "$(tail -1 "$T/calls")" = "$DP0_FIRST" ]
+}
+
+@test "greeter: a preferred monitor that is missing leaves the layout alone" {
+  desktop
+  # eDP-0 must not pass for DP-0
+  printf 'HDMI-0 connected primary 3840x2160+0+0 (normal)\neDP-0 connected (normal)\nDP-0 disconnected (normal)\n' >"$T/query"
+  run greeter
+  [ "$status" -eq 0 ]
+  [ "$(cat "$T/calls")" = stock ]
+  grep -q 'DP-0 (greeter.conf) not connected' "$T/log"
+}
+
+@test "greeter: a preferred monitor that does not come on hands primary back" {
+  desktop
+  printf 'Monitors: 1\n 0: +*HDMI-0 3840/1420x2160/800+0+0  HDMI-0\n' >"$T/active"
+  run greeter
+  [ "$status" -eq 0 ]
+  [ "$(tail -1 "$T/calls")" = "--output HDMI-0 --auto --primary" ]
+}
+
+@test "greeter: without a usable greeter.conf a desktop is left alone" {
+  desktop
+  printf '# primary = DP-0\nprimary = $(reboot)\n' >"$T/greeter.conf"
+  run greeter
+  [ "$(cat "$T/calls")" = stock ]
+  rm "$T/greeter.conf"
+  run greeter
+  [ "$status" -eq 0 ]
+  [ "$(cat "$T/calls")" = $'stock\nstock' ]
+}
+
+@test "greeter: a closed lid still turns the panel off, whatever greeter.conf says" {
+  printf 'primary = eDP-1\n' >"$T/greeter.conf"
+  run greeter
+  [ "$(tail -1 "$T/calls")" = "--output DP-3 --auto --pos 0x0 --primary --output eDP-1 --off" ]
 }

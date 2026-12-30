@@ -3,7 +3,10 @@
 # /usr/local/libexec/displayd-greeter (`just install-greeter`) and named by
 # DisplayCommand= in an /etc/sddm.conf.d drop-in. Runs the stock Xsetup, then:
 # lid closed and an external monitor connected -> laptop panel off, external
-# primary (so the login form is on a screen you can see).
+# primary (so the login form is on a screen you can see). Otherwise, with
+# `primary = OUTPUT` (e.g. DP-0) in /etc/displayd/greeter.conf: that output on
+# and primary at 0x0, the others to its right. X can start before a monitor
+# answers, so it is waited for (3 s); without it the layout is left alone.
 #
 # It must never cost you the login screen: every step has a timeout, nothing
 # here exits non-zero, and the panel is only turned off once an external
@@ -12,6 +15,8 @@
 STOCK=${DISPLAYD_GREETER_STOCK:-/usr/share/sddm/scripts/Xsetup}
 LID_GLOB=${DISPLAYD_LID_STATE:-/proc/acpi/button/lid/*/state}
 LOG=${DISPLAYD_GREETER_LOG:-/var/log/displayd-greeter.log}
+CONF=${DISPLAYD_GREETER_CONF:-/etc/displayd/greeter.conf}
+WAIT=${DISPLAYD_GREETER_WAIT:-3}
 
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >>"$LOG" 2>/dev/null; }
 
@@ -23,9 +28,47 @@ lid_closed() {
   return 1
 }
 
+# The output greeter.conf asks for, or nothing. Read as text, never sourced.
+preferred() {
+  [[ -r $CONF ]] || return 0
+  sed -nE 's/^[[:space:]]*primary[[:space:]]*=[[:space:]]*"?([A-Za-z0-9._-]+)"?[[:space:]]*(#.*)?$/\1/p' "$CONF" | tail -n 1
+}
+
+# has_output NAME QUERY: NAME is connected in xrandr's output.
+has_output() { [[ $'\n'$2 == *$'\n'"$1 connected "* ]]; }
+
+# arrange_preferred PREFERRED OUTPUT...: PREFERRED primary at 0x0, the others
+# to its right. If it does not come on, the first other output is primary.
+arrange_preferred() {
+  local pref=$1 prev=$1 out args others=()
+  shift
+  args=(xrandr --output "$pref" --auto --pos 0x0 --primary)
+  for out in "$@"; do
+    [[ $out == "$pref" ]] && continue
+    others+=("$out")
+    args+=(--output "$out" --auto --right-of "$prev")
+    prev=$out
+  done
+  log "run: ${args[*]}"
+  timeout 5 "${args[@]}" >>"$LOG" 2>&1 || log "xrandr failed ($?)"
+  timeout 5 xrandr --listactivemonitors 2>/dev/null | grep -qw -- "$pref" && return 0
+  ((${#others[@]})) || return 0
+  log "$pref not active; ${others[0]} primary"
+  timeout 5 xrandr --output "${others[0]}" --auto --primary >>"$LOG" 2>&1
+  return 0
+}
+
 arrange() {
-  local query internal=() external=() line name
+  local query internal=() external=() line name state pref end
   query=$(timeout 5 xrandr --query) || { log "xrandr --query failed"; return 0; }
+  pref=$(preferred)
+  if [[ -n $pref ]]; then
+    end=$((SECONDS + WAIT))
+    while ! has_output "$pref" "$query" && ((SECONDS < end)); do
+      sleep 0.25
+      query=$(timeout 5 xrandr --query) || { log "xrandr --query failed"; return 0; }
+    done
+  fi
   while read -r name state _; do
     [[ $state == connected ]] || continue
     case $name in
@@ -34,7 +77,15 @@ arrange() {
     esac
   done <<<"$query"
   log "lid $(lid_closed && echo closed || echo open); internal: ${internal[*]:-none}; external: ${external[*]:-none}"
-  ((${#internal[@]} && ${#external[@]})) && lid_closed || return 0
+  if ! { ((${#internal[@]} && ${#external[@]})) && lid_closed; }; then
+    [[ -n $pref ]] || return 0
+    if has_output "$pref" "$query"; then
+      arrange_preferred "$pref" "${internal[@]}" "${external[@]}"
+    else
+      log "$pref (greeter.conf) not connected; layout left alone"
+    fi
+    return 0
+  fi
 
   local args=(xrandr) prev='' out
   for out in "${external[@]}"; do
